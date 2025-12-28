@@ -1,0 +1,25 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "Parrot OS Red Team"
+      }
+    ],
+    "Category": "System Information",
+    "Description": "High-fidelity Parrot OS resource monitor with AI process auditing.",
+    "Icon": "utilities-system-monitor",
+    "Id": "org.parrot.sysintel",
+    "Name": "Sys-Intel Widget",
+    "ServiceTypes": [
+      "Plasma/Applet"
+    ],
+    "Version": "1.0.0",
+    "Website": "https://parrotsec.org"
+  },
+  "X-Plasma-API-Internal": "6.0",
+  "X-Plasma-MainScript": "ui/main.qml",
+  "requestFramePermissions": [],
+  "name": "",
+  "description": ""
+}
