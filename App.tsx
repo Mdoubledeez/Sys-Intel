@@ -25,6 +25,10 @@ const App: React.FC = () => {
   const [isFixingAll, setIsFixingAll] = useState(false);
   const [fixResult, setFixResult] = useState<{ command: string; explanation: string } | null>(null);
 
+  // Boost State
+  const [isBoosting, setIsBoosting] = useState(false);
+  const [lastBoostGains, setLastBoostGains] = useState<number | null>(null);
+
   // AI Filtering States
   const [isThreatHunterActive, setIsThreatHunterActive] = useState(false);
   const [viewMode, setViewMode] = useState<'all' | 'threats'>('all');
@@ -94,6 +98,35 @@ const App: React.FC = () => {
 
     analyzeSelected();
   }, [selectedProcess?.pid]);
+
+  // Action: Boost Memory
+  const handleBoost = useCallback(() => {
+    if (isBoosting) return;
+    setIsBoosting(true);
+    
+    // Simulate cache purging and memory reclamation
+    setTimeout(() => {
+      const reclaimedPercent = 5 + Math.random() * 10;
+      setLastBoostGains(reclaimedPercent);
+      
+      setMetrics(prev => {
+        const last = prev[prev.length - 1];
+        if (!last) return prev;
+        const updated = { ...last, mem: Math.max(10, last.mem - reclaimedPercent) };
+        return [...prev.slice(0, -1), updated];
+      });
+
+      setProcesses(prev => prev.map(p => ({
+        ...p,
+        mem: parseFloat(Math.max(0.1, p.mem * 0.8).toFixed(1))
+      })));
+
+      setTimeout(() => {
+        setIsBoosting(false);
+        setLastBoostGains(null);
+      }, 3000);
+    }, 1500);
+  }, [isBoosting]);
 
   // Action: Kill Process
   const handleKillProcess = useCallback((pid: number) => {
@@ -314,14 +347,43 @@ const App: React.FC = () => {
                 </div>
               </div>
             </div>
-            <button 
-              onClick={() => { setIsExpanded(false); setSelectedProcess(null); }}
-              className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+            
+            <div className="flex items-center gap-3">
+              {/* Boost Button */}
+              <button 
+                onClick={handleBoost}
+                disabled={isBoosting}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all duration-500 group overflow-hidden relative ${
+                  isBoosting 
+                    ? 'bg-cyan-500/20 border-cyan-500 shadow-[0_0_20px_rgba(34,211,238,0.4)]' 
+                    : 'bg-white/5 border-white/10 hover:border-cyan-500/50 hover:bg-cyan-500/5 text-slate-300'
+                }`}
+              >
+                {isBoosting && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-cyan-500/10 to-transparent animate-[shimmer_1.5s_infinite] pointer-events-none" />
+                )}
+                <svg className={`w-4 h-4 ${isBoosting ? 'text-cyan-400 animate-spin' : 'text-slate-500 group-hover:text-cyan-400 transition-colors'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span className={`text-[10px] font-black uppercase tracking-widest ${isBoosting ? 'text-cyan-400' : 'text-slate-400 group-hover:text-white'}`}>
+                  {isBoosting ? 'Boosting...' : 'Boost Ram'}
+                </span>
+                {lastBoostGains && (
+                  <span className="absolute -top-1 -right-1 bg-cyan-500 text-black text-[8px] font-black px-1 rounded animate-bounce">
+                    -{lastBoostGains.toFixed(0)}%
+                  </span>
+                )}
+              </button>
+
+              <button 
+                onClick={() => { setIsExpanded(false); setSelectedProcess(null); }}
+                className="p-2 hover:bg-white/10 rounded-full text-slate-400 hover:text-white transition-colors"
+              >
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-grow overflow-hidden">
@@ -476,8 +538,11 @@ const App: React.FC = () => {
                           <span className="text-slate-400 uppercase tracking-tighter">Mem_Buf</span>
                           <span className="text-cyan-500">{currentMetric.mem.toFixed(1)}%</span>
                         </div>
-                        <div className="h-1 bg-slate-800 rounded-full overflow-hidden">
-                          <div className="h-full bg-cyan-500 shadow-[0_0_5px_#22d3ee]" style={{ width: `${currentMetric.mem}%` }} />
+                        <div className="h-1 bg-slate-800 rounded-full overflow-hidden relative">
+                          {isBoosting && (
+                            <div className="absolute inset-0 bg-cyan-500/20 animate-pulse z-10" />
+                          )}
+                          <div className={`h-full bg-cyan-500 shadow-[0_0_5px_#22d3ee] transition-all duration-1000 ${isBoosting ? 'opacity-40' : ''}`} style={{ width: `${currentMetric.mem}%` }} />
                         </div>
                       </div>
                     </div>
@@ -586,14 +651,28 @@ const App: React.FC = () => {
               </div>
 
               {/* Bottom Card: Kernel Log */}
-              <div className="bg-emerald-500/5 border border-emerald-500/10 rounded-xl p-4 text-[10px] font-mono text-emerald-500/60 h-24 overflow-hidden">
+              <div className="bg-emerald-500/5 border border-emerald-500/10 rounded-xl p-4 text-[10px] font-mono text-emerald-500/60 h-24 overflow-hidden shadow-inner">
                 <div className="flex items-center gap-2 mb-1">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_5px_#10b981]" />
-                  <span className="text-emerald-500 font-bold uppercase tracking-tighter">Stability Kernel Log</span>
+                  <div className={`w-1.5 h-1.5 rounded-full animate-pulse shadow-[0_0_5px_#10b981] ${isBoosting ? 'bg-cyan-500' : 'bg-emerald-500'}`} />
+                  <span className={`font-bold uppercase tracking-tighter ${isBoosting ? 'text-cyan-400' : 'text-emerald-500'}`}>
+                    {isBoosting ? 'Memory Purge Active' : 'Stability Kernel Log'}
+                  </span>
                 </div>
                 <div className="flex flex-col gap-0.5 opacity-80">
-                  <div className="truncate text-slate-400/80">[{new Date().toLocaleTimeString()}] watchdog: resource limiting active</div>
-                  <div className="truncate text-slate-400/80">[{new Date().toLocaleTimeString()}] audit: PID {selectedProcess?.pid || '---'} cache validated</div>
+                  {isBoosting ? (
+                    <>
+                      <div className="truncate text-cyan-500/80 animate-pulse">[{new Date().toLocaleTimeString()}] kernel: reclaiming page caches...</div>
+                      <div className="truncate text-cyan-500/80">[{new Date().toLocaleTimeString()}] kernel: dropping dentry/inode caches</div>
+                    </>
+                  ) : (
+                    <>
+                      {lastBoostGains && (
+                         <div className="truncate text-cyan-400 font-bold">[{new Date().toLocaleTimeString()}] success: reclaimed {lastBoostGains.toFixed(1)}% RAM</div>
+                      )}
+                      <div className="truncate text-slate-400/80">[{new Date().toLocaleTimeString()}] watchdog: resource limiting active</div>
+                      <div className="truncate text-slate-400/80">[{new Date().toLocaleTimeString()}] audit: PID {selectedProcess?.pid || '---'} cache validated</div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -670,9 +749,9 @@ const App: React.FC = () => {
           <div className="flex flex-col items-end gap-0.5 border-l border-white/5 pl-4">
             <div className="flex items-center gap-2">
               <span className="text-[8px] text-slate-500 font-bold uppercase tracking-tighter">RAM</span>
-              <span className="text-[9px] text-cyan-400 font-mono">{currentMetric.mem.toFixed(0)}%</span>
+              <span className={`text-[9px] font-mono transition-colors ${isBoosting ? 'text-cyan-400 animate-pulse' : 'text-cyan-400'}`}>{currentMetric.mem.toFixed(0)}%</span>
             </div>
-            <ResourceChart data={metrics} dataKey="mem" color="#22d3ee" />
+            <ResourceChart data={metrics} dataKey="mem" color={isBoosting ? '#22d3ee' : '#22d3ee'} />
           </div>
 
           <div className={`transition-transform duration-500 ${isExpanded ? 'rotate-180' : ''}`}>
